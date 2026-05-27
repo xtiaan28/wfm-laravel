@@ -34,5 +34,9 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'arcgis' => [
+        'token_url' => env('ARCGIS_TOKEN_URL'),
+        'referer' => env('ARCGIS_REFERER'),
+    ],
 
 ];
