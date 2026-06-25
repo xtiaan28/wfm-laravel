@@ -1,0 +1,499 @@
+<div class="space-y-6">
+
+    @if ($successMessage)
+        <div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
+            {{ $successMessage }}
+        </div>
+    @endif
+
+    @error('arcgis')
+        <div class="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            {{ $message }}
+        </div>
+    @enderror
+
+    {{-- Header --}}
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-slate-800">
+                Órdenes de Trabajo
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Gestión operacional de órdenes de inspección de pérdidas.
+            </p>
+        </div>
+
+        <div class="rounded-xl bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700">
+            {{ count($ordenes) }} órdenes cargadas
+        </div>
+    </div>
+
+    {{-- Filtros --}}
+    <div class="rounded-2xl bg-white p-5 shadow-sm">
+        <div class="grid gap-4 md:grid-cols-4">
+            <div class="md:col-span-3">
+                <label class="text-sm font-semibold text-slate-700">
+                    Buscar orden
+                </label>
+
+                <input type="text" wire:model.live.debounce.500ms="search"
+                    placeholder="Buscar por orden, NIS, asignado o instrucción"
+                    class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+            </div>
+
+            <div class="flex items-end">
+                <button type="button" wire:click="loadData"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                    <x-heroicon-o-arrow-path class="h-5 w-5" />
+                    Actualizar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- Lista + Mapa --}}
+    <div class="grid gap-6 xl:grid-cols-[430px_1fr]">
+
+        {{-- Lista --}}
+        <div class="space-y-3 overflow-y-auto pr-1 xl:max-h-[calc(100vh-250px)]">
+            @forelse($ordenes as $orden)
+                @php
+                    $status = (int) ($orden['status_id'] ?? -1);
+
+                    $estadoTexto = match ($status) {
+                        0 => 'Registrada',
+                        5 => 'Asignada',
+                        6 => 'Ejecutando',
+                        default => 'Estado ' . $status,
+                    };
+
+                    $estadoClass = match ($status) {
+                        0 => 'bg-slate-100 text-slate-700',
+                        5 => 'bg-blue-50 text-blue-700',
+                        6 => 'bg-orange-50 text-orange-700',
+                        default => 'bg-slate-100 text-slate-700',
+                    };
+
+                    $prioridad = $orden['prioridad'] ?? '-';
+
+                    $prioridadClass = match ($prioridad) {
+                        'A' => 'bg-red-50 text-red-700',
+                        'M' => 'bg-amber-50 text-amber-700',
+                        'B' => 'bg-emerald-50 text-emerald-700',
+                        default => 'bg-slate-100 text-slate-700',
+                    };
+                @endphp
+
+                <div class="rounded-2xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                    <button type="button" onclick="window.focusOrderOnMap({{ $orden['OBJECTID'] ?? 0 }})"
+                        class="w-full text-left">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                                    Orden
+                                </p>
+                                <h3 class="text-lg font-bold text-slate-800">
+                                    #{{ $orden['order_id'] ?? '-' }}
+                                </h3>
+                            </div>
+
+                            <div class="flex flex-col items-end gap-2">
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $estadoClass }}">
+                                    {{ $estadoTexto }}
+                                </span>
+
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $prioridadClass }}">
+                                    Prioridad {{ $prioridad }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 grid gap-2 text-sm">
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">NIS</span>
+                                <span class="font-semibold text-slate-700">
+                                    {{ $orden['emp_nis'] ?? '-' }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Asignado</span>
+                                <span class="font-semibold text-slate-700">
+                                    {{ $orden['asignado_a'] ?? '-' }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-slate-400">Producto</span>
+                                <span class="font-semibold text-slate-700">
+                                    {{ $orden['producto'] ?? '-' }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <p class="mt-3 line-clamp-2 text-sm text-slate-500">
+                            {{ $orden['instrucciones'] ?? 'Sin instrucciones registradas.' }}
+                        </p>
+                    </button>
+
+                    <div class="mt-4 flex items-center justify-end gap-2">
+                        @if (arcgisCan('OPERACION', 'ORDENES', 'update_'))
+                            <button type="button"
+                                wire:click="abrirAsignacion(
+                                    {{ $orden['OBJECTID'] ?? 0 }},
+                                    {{ $orden['order_id'] ?? 0 }},
+                                    @js($orden['asignado_a'] ?? '')
+                                )"
+                                class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700">
+                                <x-heroicon-o-user-plus class="h-4 w-4" />
+                                {{ empty($orden['asignado_a']) ? 'Asignar' : 'Reasignar' }}
+                            </button>
+                        @endif
+
+                        <button type="button" onclick="window.focusOrderOnMap({{ $orden['OBJECTID'] ?? 0 }})"
+                            class="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                            <x-heroicon-o-map-pin class="h-4 w-4" />
+                            Ver mapa
+                        </button>
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-2xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+                    No existen órdenes para mostrar.
+                </div>
+            @endforelse
+        </div>
+
+        {{-- Mapa --}}
+        <div class="overflow-hidden rounded-2xl bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">
+                        Mapa de órdenes
+                    </h3>
+                    <p class="text-sm text-slate-500">
+                        Selecciona órdenes dibujando un rectángulo o polígono.
+                    </p>
+                </div>
+
+                <div class="rounded-xl bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                    ArcGIS
+                </div>
+            </div>
+
+            <div wire:ignore id="ordersMap" class="h-[calc(100vh-300px)] min-h-[520px] w-full"></div>
+        </div>
+    </div>
+
+    {{-- Modal Asignación Individual --}}
+    @if ($assignModalOpen)
+        <div wire:click="$set('assignModalOpen', false)"
+            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
+        </div>
+
+        <div
+            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+                <div class="border-b border-slate-200 px-6 py-4">
+                    <h3 class="text-lg font-bold text-slate-800">
+                        Asignar orden #{{ $assignOrderId }}
+                    </h3>
+                    <p class="text-sm text-slate-500">
+                        Selecciona el usuario responsable de la orden.
+                    </p>
+                </div>
+
+                <div class="px-6 py-5">
+                    <label class="text-sm font-semibold text-slate-700">
+                        Usuario asignado
+                    </label>
+
+                    <select wire:model.defer="assignUsuario"
+                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="">Seleccione usuario</option>
+
+                        @foreach ($usuariosAsignables as $usuario)
+                            <option value="{{ $usuario }}">
+                                {{ $usuario }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    @error('assignUsuario')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                    <button type="button" wire:click="$set('assignModalOpen', false)"
+                        class="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                        Cancelar
+                    </button>
+
+                    <button type="button" wire:click="asignarOrden" wire:loading.attr="disabled"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                        Asignar
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Modal Asignación Masiva --}}
+    @if ($bulkAssignModalOpen)
+        <div wire:click="$set('bulkAssignModalOpen', false)"
+            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
+        </div>
+
+        <div
+            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+                <div class="border-b border-slate-200 px-6 py-4">
+                    <h3 class="text-lg font-bold text-slate-800">
+                        Asignación gráfica
+                    </h3>
+                    <p class="text-sm text-slate-500">
+                        Se seleccionaron {{ count($selectedObjectIds) }} órdenes desde el mapa.
+                    </p>
+                </div>
+
+                <div class="px-6 py-5">
+                    <label class="text-sm font-semibold text-slate-700">
+                        Usuario asignado
+                    </label>
+
+                    <select wire:model.defer="bulkAssignUsuario"
+                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="">Seleccione usuario</option>
+
+                        @foreach ($usuariosAsignables as $usuario)
+                            <option value="{{ $usuario }}">
+                                {{ $usuario }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    @error('bulkAssignUsuario')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                    <button type="button" wire:click="$set('bulkAssignModalOpen', false)"
+                        class="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                        Cancelar
+                    </button>
+
+                    <button type="button" wire:click="asignarSeleccionadas" wire:loading.attr="disabled"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                        Asignar órdenes
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @push('scripts')
+        <script>
+            let ordersMapInitialized = false;
+            let ordersView = null;
+            let ordersGraphicsLayer = null;
+            let selectionLayer = null;
+
+            function loadArcgis(callback) {
+                if (window.__arcgisLoaded && typeof window.require !== 'undefined') {
+                    callback();
+                    return;
+                }
+
+                if (window.__arcgisLoading) {
+                    const interval = setInterval(() => {
+                        if (window.__arcgisLoaded && typeof window.require !== 'undefined') {
+                            clearInterval(interval);
+                            callback();
+                        }
+                    }, 200);
+                    return;
+                }
+
+                window.__arcgisLoading = true;
+
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = 'https://js.arcgis.com/4.30/esri/themes/light/main.css';
+                document.head.appendChild(css);
+
+                const script = document.createElement('script');
+                script.src = 'https://js.arcgis.com/4.30/';
+                script.onload = function() {
+                    window.__arcgisLoaded = true;
+                    window.__arcgisLoading = false;
+                    callback();
+                };
+
+                document.body.appendChild(script);
+            }
+
+            document.addEventListener('DOMContentLoaded', function() {
+                initOrdersMap();
+            });
+
+            function initOrdersMap() {
+                const mapContainer = document.getElementById('ordersMap');
+
+                if (!mapContainer || ordersMapInitialized) {
+                    return;
+                }
+
+                ordersMapInitialized = true;
+
+                loadArcgis(function() {
+                    const orders = @json($ordenes);
+
+                    window.require([
+                        'esri/Map',
+                        'esri/views/MapView',
+                        'esri/Graphic',
+                        'esri/layers/GraphicsLayer',
+                        'esri/widgets/Sketch',
+                        'esri/geometry/geometryEngine',
+                        'esri/geometry/support/webMercatorUtils'
+                    ], function(
+                        EsriMap,
+                        MapView,
+                        Graphic,
+                        GraphicsLayer,
+                        Sketch,
+                        geometryEngine,
+                        webMercatorUtils
+                    ) {
+                        ordersGraphicsLayer = new GraphicsLayer();
+                        selectionLayer = new GraphicsLayer();
+
+                        const map = new EsriMap({
+                            basemap: 'streets-vector',
+                            layers: [
+                                ordersGraphicsLayer,
+                                selectionLayer
+                            ]
+                        });
+
+                        ordersView = new MapView({
+                            container: 'ordersMap',
+                            map: map,
+                            center: [-71.55, -33.05],
+                            zoom: 11
+                        });
+
+                        const sketch = new Sketch({
+                            view: ordersView,
+                            layer: selectionLayer,
+                            creationMode: 'single',
+                            availableCreateTools: ['rectangle', 'polygon']
+                        });
+
+                        ordersView.ui.add(sketch, 'top-right');
+
+                        orders.forEach(function(order) {
+                            if (!order.geometry || !order.geometry.x || !order.geometry.y) {
+                                return;
+                            }
+
+                            const geographicPoint = {
+                                type: 'point',
+                                longitude: order.geometry.x,
+                                latitude: order.geometry.y,
+                                spatialReference: {
+                                    wkid: 4326
+                                }
+                            };
+
+                            const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
+
+                            const graphic = new Graphic({
+                                geometry: point,
+                                attributes: order,
+                                symbol: {
+                                    type: 'simple-marker',
+                                    color: '#2563eb',
+                                    size: 11,
+                                    outline: {
+                                        color: '#ffffff',
+                                        width: 1
+                                    }
+                                },
+                                popupTemplate: {
+                                    title: 'Orden #{order_id}',
+                                    content: `
+                                        <b>NIS:</b> {emp_nis}<br>
+                                        <b>Asignado:</b> {asignado_a}<br>
+                                        <b>Prioridad:</b> {prioridad}<br>
+                                        <b>Estado:</b> {status_id}<br>
+                                        <b>Instrucciones:</b><br>{instrucciones}
+                                    `
+                                }
+                            });
+
+                            ordersGraphicsLayer.add(graphic);
+                        });
+
+                        sketch.on('create', function(event) {
+                            if (event.state !== 'complete') {
+                                return;
+                            }
+
+                            const selectedIds = [];
+
+                            ordersGraphicsLayer.graphics.forEach(function(graphic) {
+                                if (!graphic.geometry) {
+                                    return;
+                                }
+
+                                const inside = geometryEngine.contains(
+                                    event.graphic.geometry,
+                                    graphic.geometry
+                                );
+
+                                if (inside) {
+                                    selectedIds.push(graphic.attributes.OBJECTID);
+                                }
+                            });
+
+                            if (selectedIds.length === 0) {
+                                alert('No se encontraron órdenes dentro del área seleccionada.');
+                                selectionLayer.removeAll();
+                                return;
+                            }
+
+                            @this.call('setSelectedOrders', selectedIds);
+                        });
+
+                        if (ordersGraphicsLayer.graphics.length > 0) {
+                            ordersView.goTo(ordersGraphicsLayer.graphics).catch(() => {});
+                        }
+
+                        window.focusOrderOnMap = function(objectId) {
+                            const graphic = ordersGraphicsLayer.graphics.find(function(g) {
+                                return Number(g.attributes.OBJECTID) === Number(objectId);
+                            });
+
+                            if (!graphic) {
+                                return;
+                            }
+
+                            ordersView.goTo({
+                                target: graphic.geometry,
+                                zoom: 17
+                            });
+
+                            ordersView.openPopup({
+                                features: [graphic],
+                                location: graphic.geometry
+                            });
+                        };
+                    });
+                });
+            }
+        </script>
+    @endpush
+</div>

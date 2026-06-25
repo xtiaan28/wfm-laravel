@@ -37,6 +37,9 @@ return [
     'arcgis' => [
         'token_url' => env('ARCGIS_TOKEN_URL'),
         'referer' => env('ARCGIS_REFERER'),
+        'access_layer_url' => env('ARCGIS_ACCESS_LAYER_URL'),
+        'app_name' => env('ARCGIS_APP_NAME', 'WFM'),
+        'orders_layer_url' => env('ARCGIS_ORDERS_LAYER_URL'),
     ],
 
 ];

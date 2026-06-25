@@ -27,16 +27,19 @@ class LoginForm extends Form
     {
         $this->ensureIsNotRateLimited();
 
-        $response = Http::asForm()->post(
-            config('services.arcgis.token_url'),
-            [
-                'username' => $this->username,
-                'password' => $this->password,
-                'client' => 'requestip',
-                'expiration' => 60,
-                'f' => 'json',
-            ]
-        );
+        $username = strtolower(trim($this->username));
+        $usernameSafe = str_replace("'", "''", $username);
+
+        $usernamePermiso = strtoupper(strtok($username, '@'));
+
+        $response = Http::asForm()->post(config('services.arcgis.token_url'), [
+            'username' => $username,
+            'password' => $this->password,
+            'client' => 'referer',
+            'referer' => config('app.url'),
+            'expiration' => 60,
+            'f' => 'json',
+        ]);
 
         if (! $response->ok()) {
             throw ValidationException::withMessages([
@@ -46,7 +49,7 @@ class LoginForm extends Form
 
         $data = $response->json();
 
-        if (isset($data['error']) || ! isset($data['token'])) {
+        if (isset($data['error']) || empty($data['token'])) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -54,12 +57,54 @@ class LoginForm extends Form
             ]);
         }
 
-        $fakeEmail = $this->username . '@arcgis.local';
+        $accessResponse = Http::asForm()->post(config('services.arcgis.access_layer_url'), [
+            'where' => "usuario = '{$usernameSafe}'",
+            'outFields' => 'usuario,modulo,widget,insert_,delete_,update_,select_,plataforma,aplicacion,empresa',
+            'returnGeometry' => 'false',
+            'token' => $data['token'],
+            'f' => 'json',
+        ]);
+        //dd($accessResponse->json());
+
+        if (! $accessResponse->ok()) {
+            throw ValidationException::withMessages([
+                'form.username' => 'No fue posible consultar los accesos del usuario.',
+            ]);
+        }
+
+        $accessData = $accessResponse->json();
+
+        if (isset($accessData['error'])) {
+            throw ValidationException::withMessages([
+                'form.username' => $accessData['error']['message'] ?? 'Error consultando permisos en ArcGIS.',
+            ]);
+        }
+
+        $features = $accessData['features'] ?? [];
+
+        $permissions = collect($features)
+            ->map(fn($feature) => $feature['attributes'] ?? [])
+            ->filter(function ($permiso) {
+                return strtoupper($permiso['plataforma'] ?? '') === 'WEB'
+                    && strtoupper($permiso['aplicacion'] ?? '') === 'WFM';
+            })
+            ->values()
+            ->toArray();
+
+        if (count($permissions) === 0) {
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'form.username' => 'El usuario no tiene permisos para acceder a WFM.',
+            ]);
+        }
+
+        $fakeEmail = $usernamePermiso . '@arcgis.local';
 
         $user = User::firstOrCreate(
             ['email' => $fakeEmail],
             [
-                'name' => $this->username,
+                'name' => $usernamePermiso,
                 'password' => bcrypt(Str::random(40)),
             ]
         );
@@ -69,7 +114,8 @@ class LoginForm extends Form
         session([
             'arcgis_token' => $data['token'],
             'arcgis_expires' => $data['expires'] ?? null,
-            'arcgis_username' => $this->username,
+            'arcgis_username' => $username,
+            'arcgis_permissions' => $permissions,
         ]);
 
         RateLimiter::clear($this->throttleKey());
@@ -95,6 +141,6 @@ class LoginForm extends Form
 
     protected function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->username).'|'.request()->ip());
+        return Str::transliterate(Str::lower(trim($this->username)) . '|' . request()->ip());
     }
 }
