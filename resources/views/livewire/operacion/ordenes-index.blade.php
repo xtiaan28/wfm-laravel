@@ -398,16 +398,38 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
 
-                    <label class="mt-4 block text-sm font-semibold text-slate-700">Prioridad</label>
-                    <select wire:model.defer="assignPrioridad"
-                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        <option value="">Seleccione prioridad</option>
-                        <option value="A">Alta</option>
-                        <option value="M">Media</option>
-                        <option value="B">Baja</option>
-                    </select>
+                    <label class="mt-4 block text-sm font-semibold text-slate-700">Criticidad</label>
+                    <div class="mt-2 grid grid-cols-3 gap-3">
+                        <button type="button" wire:click="$set('assignPrioridad', 'A')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-red-500 bg-red-50 text-red-700 shadow-sm' => $assignPrioridad === 'A',
+                                'border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:bg-red-50' => $assignPrioridad !== 'A',
+                            ])>
+                            <x-heroicon-o-exclamation-triangle class="h-6 w-6" />
+                            Alta
+                        </button>
+                        <button type="button" wire:click="$set('assignPrioridad', 'M')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' => $assignPrioridad === 'M',
+                                'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50' => $assignPrioridad !== 'M',
+                            ])>
+                            <x-heroicon-o-exclamation-circle class="h-6 w-6" />
+                            Media
+                        </button>
+                        <button type="button" wire:click="$set('assignPrioridad', 'B')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm' => $assignPrioridad === 'B',
+                                'border-slate-200 bg-white text-slate-500 hover:border-emerald-300 hover:bg-emerald-50' => $assignPrioridad !== 'B',
+                            ])>
+                            <x-heroicon-o-check-circle class="h-6 w-6" />
+                            Baja
+                        </button>
+                    </div>
                     @error('assignPrioridad')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -464,16 +486,38 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
 
-                    <label class="mt-4 block text-sm font-semibold text-slate-700">Prioridad para todas</label>
-                    <select wire:model.defer="bulkAssignPrioridad"
-                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        <option value="">Seleccione prioridad</option>
-                        <option value="A">Alta</option>
-                        <option value="M">Media</option>
-                        <option value="B">Baja</option>
-                    </select>
+                    <label class="mt-4 block text-sm font-semibold text-slate-700">Criticidad para todas</label>
+                    <div class="mt-2 grid grid-cols-3 gap-3">
+                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'A')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-red-500 bg-red-50 text-red-700 shadow-sm' => $bulkAssignPrioridad === 'A',
+                                'border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:bg-red-50' => $bulkAssignPrioridad !== 'A',
+                            ])>
+                            <x-heroicon-o-exclamation-triangle class="h-6 w-6" />
+                            Alta
+                        </button>
+                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'M')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' => $bulkAssignPrioridad === 'M',
+                                'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50' => $bulkAssignPrioridad !== 'M',
+                            ])>
+                            <x-heroicon-o-exclamation-circle class="h-6 w-6" />
+                            Media
+                        </button>
+                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'B')"
+                            @class([
+                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
+                                'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm' => $bulkAssignPrioridad === 'B',
+                                'border-slate-200 bg-white text-slate-500 hover:border-emerald-300 hover:bg-emerald-50' => $bulkAssignPrioridad !== 'B',
+                            ])>
+                            <x-heroicon-o-check-circle class="h-6 w-6" />
+                            Baja
+                        </button>
+                    </div>
                     @error('bulkAssignPrioridad')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
