@@ -28,6 +28,7 @@ class OrdenesIndex extends Component
     public ?int $assignObjectId = null;
     public ?int $assignOrderId = null;
     public string $assignUsuario = '';
+    public string $assignPrioridad = '';
 
     public array $usuariosAsignables = [];
 
@@ -38,6 +39,7 @@ class OrdenesIndex extends Component
     public array $selectedObjectIds = [];
     public bool $bulkAssignModalOpen = false;
     public string $bulkAssignUsuario = '';
+    public string $bulkAssignPrioridad = '';
 
     public function mount(ArcgisOrdenesService $service, ArcgisAccessService $accessService): void
     {
@@ -190,13 +192,14 @@ class OrdenesIndex extends Component
         $this->inspections = [];
     }
 
-    public function abrirAsignacion(int $objectId, int $orderId, ?string $currentUsuario = null): void
+    public function abrirAsignacion(int $objectId, int $orderId, ?string $currentUsuario = null, ?string $currentPrioridad = null): void
     {
         abort_unless(arcgisCan('OPERACION', 'ORDENES', 'update_'), 403);
 
         $this->assignObjectId = $objectId;
         $this->assignOrderId = $orderId;
         $this->assignUsuario = strtolower(trim($currentUsuario ?? ''));
+        $this->assignPrioridad = strtoupper(trim($currentPrioridad ?? ''));
 
         $this->assignModalOpen = true;
     }
@@ -207,6 +210,7 @@ class OrdenesIndex extends Component
 
         $this->validate([
             'assignUsuario' => ['required', 'string', 'max:50'],
+            'assignPrioridad' => ['required', 'in:A,M,B'],
         ]);
 
         if (! $this->assignObjectId) {
@@ -214,7 +218,7 @@ class OrdenesIndex extends Component
             return;
         }
 
-        $service->asignar($this->assignObjectId, $this->assignUsuario);
+        $service->asignar($this->assignObjectId, $this->assignUsuario, $this->assignPrioridad);
 
         $this->assignModalOpen = false;
         $this->successMessage = 'Orden asignada correctamente.';
@@ -242,6 +246,7 @@ class OrdenesIndex extends Component
 
         $this->validate([
             'bulkAssignUsuario' => ['required', 'string', 'max:50'],
+            'bulkAssignPrioridad' => ['required', 'in:A,M,B'],
         ]);
 
         if (count($this->selectedObjectIds) === 0) {
@@ -249,10 +254,11 @@ class OrdenesIndex extends Component
             return;
         }
 
-        $service->asignarMasivo($this->selectedObjectIds, $this->bulkAssignUsuario);
+        $service->asignarMasivo($this->selectedObjectIds, $this->bulkAssignUsuario, $this->bulkAssignPrioridad);
 
         $this->bulkAssignModalOpen = false;
         $this->bulkAssignUsuario = '';
+        $this->bulkAssignPrioridad = '';
         $this->successMessage = count($this->selectedObjectIds) . ' órdenes asignadas correctamente.';
         $this->selectedObjectIds = [];
 
