@@ -104,8 +104,8 @@ class ArcgisOrdenesService
         if (($filters['assigned'] ?? '') === '__UNASSIGNED__') {
             $conditions[] = "(asignado_a IS NULL OR asignado_a = '')";
         } elseif (filled($filters['assigned'] ?? null)) {
-            $assigned = str_replace("'", "''", strtolower(trim($filters['assigned'])));
-            $conditions[] = "LOWER(asignado_a) = '{$assigned}'";
+            $assigned = str_replace("'", "''", trim($filters['assigned']));
+            $conditions[] = "asignado_a = '{$assigned}'";
         }
 
         return implode(' AND ', $conditions);
