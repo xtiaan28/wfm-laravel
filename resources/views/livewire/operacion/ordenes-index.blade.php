@@ -24,28 +24,63 @@
         </div>
 
         <div class="rounded-xl bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700">
-            {{ count($ordenes) }} órdenes cargadas
+            {{ number_format($total, 0, ',', '.') }} órdenes encontradas
         </div>
     </div>
 
     {{-- Filtros --}}
-    <div class="rounded-2xl bg-white p-5 shadow-sm">
-        <div class="grid gap-4 md:grid-cols-4">
-            <div class="md:col-span-3">
-                <label class="text-sm font-semibold text-slate-700">
-                    Buscar orden
-                </label>
-
+    <div class="rounded-2xl bg-white p-4 shadow-sm">
+        <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+            <div class="xl:col-span-2">
+                <label class="text-xs font-semibold uppercase text-slate-500">Buscar</label>
                 <input type="text" wire:model.live.debounce.500ms="search"
-                    placeholder="Buscar por orden, NIS, asignado o instrucción"
-                    class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    placeholder="Orden, NIS, asignado o instrucción"
+                    class="mt-1 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
             </div>
 
-            <div class="flex items-end">
-                <button type="button" wire:click="loadData"
-                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+            <div>
+                <label class="text-xs font-semibold uppercase text-slate-500">Estado</label>
+                <select wire:model.live="statusFilter"
+                    class="mt-1 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">Todos</option>
+                    @foreach (\App\Enums\OrderStatus::cases() as $status)
+                        <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold uppercase text-slate-500">Prioridad</label>
+                <select wire:model.live="priorityFilter"
+                    class="mt-1 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">Todas</option>
+                    <option value="A">Alta</option>
+                    <option value="M">Media</option>
+                    <option value="B">Baja</option>
+                    <option value="__NULL__">Sin prioridad</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold uppercase text-slate-500">Asignado</label>
+                <select wire:model.live="assignedFilter"
+                    class="mt-1 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                    <option value="">Todos</option>
+                    <option value="__UNASSIGNED__">Sin asignar</option>
+                    @foreach ($usuariosAsignables as $usuario)
+                        <option value="{{ $usuario }}">{{ $usuario }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="flex items-end gap-2">
+                <button type="button" wire:click="clearFilters"
+                    class="inline-flex flex-1 items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+                    Limpiar
+                </button>
+                <button type="button" wire:click="loadData" title="Actualizar"
+                    class="inline-flex items-center justify-center rounded-xl bg-slate-900 p-2.5 text-white hover:bg-slate-800">
                     <x-heroicon-o-arrow-path class="h-5 w-5" />
-                    Actualizar
                 </button>
             </div>
         </div>
@@ -140,6 +175,22 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <div class="flex items-center justify-between border-t border-slate-200 px-4 py-3">
+                <p class="text-xs text-slate-500">
+                    Página {{ $page }} de {{ $this->totalPages() }} · hasta {{ $pageSize }} órdenes por página
+                </p>
+                <div class="flex gap-2">
+                    <button type="button" wire:click="previousPage" @disabled($page <= 1)
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        Anterior
+                    </button>
+                    <button type="button" wire:click="nextPage" @disabled($page >= $this->totalPages())
+                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        Siguiente
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -279,6 +330,14 @@
             let ordersGraphicsLayer = null;
             let selectionLayer = null;
 
+            window.addEventListener('orders-updated', function(event) {
+                const orders = event.detail?.orders ?? [];
+
+                if (typeof window.renderOrderGraphics === 'function') {
+                    window.renderOrderGraphics(orders);
+                }
+            });
+
             function loadArcgis(callback) {
                 if (window.__arcgisLoaded && typeof window.require !== 'undefined') {
                     callback();
@@ -373,48 +432,56 @@
 
                         ordersView.ui.add(sketch, 'top-right');
 
-                        orders.forEach(function(order) {
-                            if (!order.geometry || !order.geometry.x || !order.geometry.y) {
-                                return;
-                            }
+                        window.renderOrderGraphics = function(currentOrders) {
+                            ordersGraphicsLayer.removeAll();
 
-                            const geographicPoint = {
-                                type: 'point',
-                                longitude: order.geometry.x,
-                                latitude: order.geometry.y,
-                                spatialReference: {
-                                    wkid: 4326
+                            currentOrders.forEach(function(order) {
+                                if (!order.geometry || order.geometry.x == null || order.geometry.y == null) {
+                                    return;
                                 }
-                            };
 
-                            const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
-
-                            const graphic = new Graphic({
-                                geometry: point,
-                                attributes: order,
-                                symbol: {
-                                    type: 'simple-marker',
-                                    color: '#2563eb',
-                                    size: 11,
-                                    outline: {
-                                        color: '#ffffff',
-                                        width: 1
+                                const geographicPoint = {
+                                    type: 'point',
+                                    longitude: order.geometry.x,
+                                    latitude: order.geometry.y,
+                                    spatialReference: {
+                                        wkid: 4326
                                     }
-                                },
-                                popupTemplate: {
-                                    title: 'Orden #{order_id}',
-                                    content: `
-                                        <b>NIS:</b> {emp_nis}<br>
-                                        <b>Asignado:</b> {asignado_a}<br>
-                                        <b>Prioridad:</b> {prioridad}<br>
-                                        <b>Estado:</b> {status_id}<br>
-                                        <b>Instrucciones:</b><br>{instrucciones}
-                                    `
-                                }
+                                };
+
+                                const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
+
+                                ordersGraphicsLayer.add(new Graphic({
+                                    geometry: point,
+                                    attributes: order,
+                                    symbol: {
+                                        type: 'simple-marker',
+                                        color: '#2563eb',
+                                        size: 11,
+                                        outline: {
+                                            color: '#ffffff',
+                                            width: 1
+                                        }
+                                    },
+                                    popupTemplate: {
+                                        title: 'Orden #{order_id}',
+                                        content: `
+                                            <b>NIS:</b> {emp_nis}<br>
+                                            <b>Asignado:</b> {asignado_a}<br>
+                                            <b>Prioridad:</b> {prioridad}<br>
+                                            <b>Estado:</b> {status_id}<br>
+                                            <b>Instrucciones:</b><br>{instrucciones}
+                                        `
+                                    }
+                                }));
                             });
 
-                            ordersGraphicsLayer.add(graphic);
-                        });
+                            if (ordersGraphicsLayer.graphics.length > 0) {
+                                ordersView.goTo(ordersGraphicsLayer.graphics).catch(() => {});
+                            }
+                        };
+
+                        window.renderOrderGraphics(orders);
 
                         sketch.on('create', function(event) {
                             if (event.state !== 'complete') {
