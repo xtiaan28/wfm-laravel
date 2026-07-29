@@ -11,6 +11,14 @@ class OrdenesIndex extends Component
 {
     public string $search = '';
 
+    public string $statusFilter = '';
+    public string $priorityFilter = '';
+    public string $assignedFilter = '';
+
+    public int $page = 1;
+    public int $pageSize = 250;
+    public int $total = 0;
+
     public array $ordenes = [];
 
     public ?string $successMessage = null;
@@ -39,12 +47,91 @@ class OrdenesIndex extends Component
 
     public function updatedSearch(ArcgisOrdenesService $service): void
     {
+        $this->page = 1;
+        $this->loadData($service);
+    }
+
+    public function updatedStatusFilter(ArcgisOrdenesService $service): void
+    {
+        $this->resetPageAndLoad($service);
+    }
+
+    public function updatedPriorityFilter(ArcgisOrdenesService $service): void
+    {
+        $this->resetPageAndLoad($service);
+    }
+
+    public function updatedAssignedFilter(ArcgisOrdenesService $service): void
+    {
+        $this->resetPageAndLoad($service);
+    }
+
+    public function clearFilters(ArcgisOrdenesService $service): void
+    {
+        $this->search = '';
+        $this->statusFilter = '';
+        $this->priorityFilter = '';
+        $this->assignedFilter = '';
+        $this->resetPageAndLoad($service);
+    }
+
+    public function previousPage(ArcgisOrdenesService $service): void
+    {
+        if ($this->page > 1) {
+            $this->page--;
+            $this->loadData($service);
+        }
+    }
+
+    public function nextPage(ArcgisOrdenesService $service): void
+    {
+        if ($this->page < $this->totalPages()) {
+            $this->page++;
+            $this->loadData($service);
+        }
+    }
+
+    public function totalPages(): int
+    {
+        return max(1, (int) ceil($this->total / $this->pageSize));
+    }
+
+    protected function resetPageAndLoad(ArcgisOrdenesService $service): void
+    {
+        $this->page = 1;
         $this->loadData($service);
     }
 
     public function loadData(ArcgisOrdenesService $service): void
     {
-        $this->ordenes = collect($service->all($this->search))
+        $result = $service->paginate(
+            $this->search,
+            [
+                'status' => $this->statusFilter,
+                'priority' => $this->priorityFilter,
+                'assigned' => $this->assignedFilter,
+            ],
+            $this->page,
+            $this->pageSize
+        );
+
+        $this->total = $result['total'];
+
+        if ($this->page > $this->totalPages()) {
+            $this->page = $this->totalPages();
+            $result = $service->paginate(
+                $this->search,
+                [
+                    'status' => $this->statusFilter,
+                    'priority' => $this->priorityFilter,
+                    'assigned' => $this->assignedFilter,
+                ],
+                $this->page,
+                $this->pageSize
+            );
+        }
+
+        $this->ordenes = collect($result['features'])
             ->map(function ($feature) {
                 return [
                     ...($feature['attributes'] ?? []),
