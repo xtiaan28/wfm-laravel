@@ -41,8 +41,8 @@ Route::get('/operacion/inspecciones/{objectId}/adjuntos/{attachmentId}', functio
     abort_unless($attachment->successful(), $attachment->status());
 
     return response($attachment->body(), 200, [
-        'Content-Type' => $attachment->header('Content-Type', 'application/octet-stream'),
-        'Content-Disposition' => $attachment->header('Content-Disposition', 'inline'),
+        'Content-Type' => $attachment->header('Content-Type') ?: 'application/octet-stream',
+        'Content-Disposition' => $attachment->header('Content-Disposition') ?: 'inline',
         'Cache-Control' => 'private, max-age=300',
     ]);
 })->whereNumber(['objectId', 'attachmentId'])
