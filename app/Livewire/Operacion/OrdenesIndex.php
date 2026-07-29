@@ -4,6 +4,7 @@ namespace App\Livewire\Operacion;
 
 use App\Enums\OrderStatus;
 use App\Services\ArcgisOrdenesService;
+use App\Services\ArcgisInspectionsService;
 use App\Services\ArcgisAccessService;
 use Livewire\Component;
 
@@ -29,6 +30,10 @@ class OrdenesIndex extends Component
     public string $assignUsuario = '';
 
     public array $usuariosAsignables = [];
+
+    public bool $detailModalOpen = false;
+    public array $selectedOrder = [];
+    public array $inspections = [];
 
     public array $selectedObjectIds = [];
     public bool $bulkAssignModalOpen = false;
@@ -159,6 +164,30 @@ class OrdenesIndex extends Component
         $this->successMessage = 'Orden tomada correctamente.';
 
         $this->loadData($service);
+    }
+
+    public function openDetails(int $objectId, ArcgisInspectionsService $service): void
+    {
+        abort_unless(arcgisCan('OPERACION', 'ORDENES', 'select_'), 403);
+
+        $order = collect($this->ordenes)
+            ->firstWhere('OBJECTID', $objectId);
+
+        if (! $order) {
+            $this->addError('arcgis', 'No se encontró la orden seleccionada.');
+            return;
+        }
+
+        $this->selectedOrder = $order;
+        $this->inspections = $service->forOrder((string) ($order['GlobalID'] ?? ''));
+        $this->detailModalOpen = true;
+    }
+
+    public function closeDetails(): void
+    {
+        $this->detailModalOpen = false;
+        $this->selectedOrder = [];
+        $this->inspections = [];
     }
 
     public function abrirAsignacion(int $objectId, int $orderId, ?string $currentUsuario = null): void
