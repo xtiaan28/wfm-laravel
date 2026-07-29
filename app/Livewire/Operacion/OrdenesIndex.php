@@ -17,10 +17,12 @@ class OrdenesIndex extends Component
     public string $assignedFilter = '';
 
     public int $page = 1;
-    public int $pageSize = 250;
+    public int $pageSize = 50;
     public int $total = 0;
 
     public array $ordenes = [];
+
+    public string $mapWhere = '1=1';
 
     public ?string $successMessage = null;
 
@@ -86,7 +88,7 @@ class OrdenesIndex extends Component
     {
         if ($this->page > 1) {
             $this->page--;
-            $this->loadData($service);
+            $this->loadData($service, false);
         }
     }
 
@@ -94,7 +96,7 @@ class OrdenesIndex extends Component
     {
         if ($this->page < $this->totalPages()) {
             $this->page++;
-            $this->loadData($service);
+            $this->loadData($service, false);
         }
     }
 
@@ -109,7 +111,7 @@ class OrdenesIndex extends Component
         $this->loadData($service);
     }
 
-    public function loadData(ArcgisOrdenesService $service): void
+    public function loadData(ArcgisOrdenesService $service, bool $refreshTotal = true): void
     {
         $result = $service->paginate(
             $this->search,
@@ -119,7 +121,8 @@ class OrdenesIndex extends Component
                 'assigned' => $this->assignedFilter,
             ],
             $this->page,
-            $this->pageSize
+            $this->pageSize,
+            $refreshTotal ? null : $this->total
         );
 
         $this->total = $result['total'];
@@ -148,7 +151,10 @@ class OrdenesIndex extends Component
             ->values()
             ->toArray();
 
-        $this->dispatch('orders-updated', orders: $this->ordenes);
+        if ($refreshTotal) {
+            $this->mapWhere = $result['where'];
+            $this->dispatch('map-query-updated', where: $this->mapWhere);
+        }
     }
 
     public function ejecutar(int $objectId, ArcgisOrdenesService $service): void
@@ -196,6 +202,19 @@ class OrdenesIndex extends Component
     {
         abort_unless(arcgisCan('OPERACION', 'ORDENES', 'update_'), 403);
 
+        $order = collect($this->ordenes)->firstWhere('OBJECTID', $objectId);
+
+        if (! $order) {
+            $this->addError('arcgis', 'No se encontró la orden seleccionada.');
+            return;
+        }
+
+        if ((int) ($order['status_id'] ?? -1) === OrderStatus::CLOSED->value) {
+            $this->addError('arcgis', 'La orden está cerrada y no puede ser reasignada.');
+            $this->assignModalOpen = false;
+            return;
+        }
+
         $this->assignObjectId = $objectId;
         $this->assignOrderId = $orderId;
         $this->assignUsuario = strtolower(trim($currentUsuario ?? ''));
@@ -229,22 +248,43 @@ class OrdenesIndex extends Component
 
     public function setSelectedOrders(array $objectIds): void
     {
+        $assignableObjectIds = collect($this->ordenes)
+            ->reject(fn(array $order) => (int) ($order['status_id'] ?? -1) === OrderStatus::CLOSED->value)
+            ->pluck('OBJECTID')
+            ->map(fn($id) => (int) $id);
+
         $this->selectedObjectIds = collect($objectIds)
             ->map(fn($id) => (int) $id)
             ->filter()
             ->unique()
+            ->intersect($assignableObjectIds)
             ->values()
             ->toArray();
 
-        if (count($this->selectedObjectIds) > 0) {
-            $this->bulkAssignPrioridad = '';
-            $this->bulkAssignModalOpen = true;
+        if (count($this->selectedObjectIds) === 0) {
+            $this->bulkAssignModalOpen = false;
+            $this->addError('arcgis', 'La selección no contiene órdenes disponibles para asignar.');
+            return;
         }
+
+        $this->bulkAssignPrioridad = '';
+        $this->bulkAssignModalOpen = true;
     }
 
     public function asignarSeleccionadas(ArcgisOrdenesService $service): void
     {
         abort_unless(arcgisCan('OPERACION', 'ORDENES', 'update_'), 403);
+
+        $assignableObjectIds = collect($this->ordenes)
+            ->reject(fn(array $order) => (int) ($order['status_id'] ?? -1) === OrderStatus::CLOSED->value)
+            ->pluck('OBJECTID')
+            ->map(fn($id) => (int) $id);
+
+        $this->selectedObjectIds = collect($this->selectedObjectIds)
+            ->map(fn($id) => (int) $id)
+            ->intersect($assignableObjectIds)
+            ->values()
+            ->toArray();
 
         $this->validate([
             'bulkAssignUsuario' => ['required', 'string', 'max:50'],
@@ -263,6 +303,7 @@ class OrdenesIndex extends Component
         $this->bulkAssignPrioridad = '';
         $this->successMessage = count($this->selectedObjectIds) . ' órdenes asignadas correctamente.';
         $this->selectedObjectIds = [];
+        $this->dispatch('bulk-assignment-completed');
 
         $this->loadData($service);
     }

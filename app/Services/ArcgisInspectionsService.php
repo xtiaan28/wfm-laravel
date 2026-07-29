@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Services\Concerns\DetectsInvalidArcgisToken;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 class ArcgisInspectionsService
 {
+    use DetectsInvalidArcgisToken;
+
     protected string $queryUrl;
 
     public function __construct()
@@ -34,6 +37,7 @@ class ArcgisInspectionsService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error'])) {
             throw ValidationException::withMessages([
@@ -57,9 +61,13 @@ class ArcgisInspectionsService
 
     public function downloadAttachment(int $objectId, int $attachmentId): Response
     {
-        return Http::get($this->tableUrl()."/{$objectId}/attachments/{$attachmentId}", [
+        $response = Http::get($this->tableUrl()."/{$objectId}/attachments/{$attachmentId}", [
             'token' => session('arcgis_token'),
         ]);
+
+        $this->guardInvalidArcgisToken($response->json());
+
+        return $response;
     }
 
     protected function attachmentInfos(int $objectId): array
@@ -68,6 +76,8 @@ class ArcgisInspectionsService
             'token' => session('arcgis_token'),
             'f' => 'json',
         ]);
+
+        $this->guardInvalidArcgisToken($response->json());
 
         if (! $response->ok() || $response->json('error')) {
             return [];

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Exceptions\ArcgisTokenExpiredException;
 use App\Services\ArcgisAccessService;
 use Livewire\Component;
 
@@ -150,6 +151,8 @@ class UsuariosIndex extends Component
             $this->modalOpen = false;
             $this->resetForm();
             $this->loadData($service);
+        } catch (ArcgisTokenExpiredException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             report($e);
 
