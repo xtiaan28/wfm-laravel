@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\OrderStatus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
@@ -89,7 +90,7 @@ class ArcgisOrdenesService
         $attributes = [
             'OBJECTID' => $objectId,
             'asignado_a' => strtolower(trim($usuario)),
-            'status_id' => 5,
+            'status_id' => OrderStatus::ASSIGNED->value,
         ];
 
         $response = Http::asForm()->post($this->editUrl('updateFeatures'), [
@@ -118,7 +119,7 @@ class ArcgisOrdenesService
                 'attributes' => [
                     'OBJECTID' => (int) $objectId,
                     'asignado_a' => strtolower(trim($usuario)),
-                    'status_id' => 5,
+                    'status_id' => OrderStatus::ASSIGNED->value,
                 ],
             ])
             ->values()

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Operacion;
 
+use App\Enums\OrderStatus;
 use App\Services\ArcgisOrdenesService;
 use App\Services\ArcgisAccessService;
 use Livewire\Component;
@@ -63,7 +64,7 @@ class OrdenesIndex extends Component
 
         $service->updateStatus(
             $objectId,
-            6 // Usuario Ejecutando
+            OrderStatus::EXECUTING->value
         );
 
         $this->successMessage = 'Orden tomada correctamente.';
@@ -71,13 +72,13 @@ class OrdenesIndex extends Component
         $this->loadData($service);
     }
 
-    public function abrirAsignacion(int $objectId, int $orderId): void
+    public function abrirAsignacion(int $objectId, int $orderId, ?string $currentUsuario = null): void
     {
         abort_unless(arcgisCan('OPERACION', 'ORDENES', 'update_'), 403);
 
         $this->assignObjectId = $objectId;
         $this->assignOrderId = $orderId;
-        $this->assignUsuario = '';
+        $this->assignUsuario = strtolower(trim($currentUsuario ?? ''));
 
         $this->assignModalOpen = true;
     }
