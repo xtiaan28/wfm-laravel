@@ -155,7 +155,8 @@
                                                 wire:click="abrirAsignacion(
                                                     {{ $orden['OBJECTID'] ?? 0 }},
                                                     {{ $orden['order_id'] ?? 0 }},
-                                                    @js($orden['asignado_a'] ?? '')
+                                                    @js($orden['asignado_a'] ?? ''),
+                                                    @js($orden['prioridad'] ?? '')
                                                 )"
                                                 title="{{ empty($orden['asignado_a']) ? 'Asignar' : 'Reasignar' }}"
                                                 class="rounded-lg p-2 text-blue-600 hover:bg-blue-100">
@@ -396,6 +397,18 @@
                     @error('assignUsuario')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
+
+                    <label class="mt-4 block text-sm font-semibold text-slate-700">Prioridad</label>
+                    <select wire:model.defer="assignPrioridad"
+                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="">Seleccione prioridad</option>
+                        <option value="A">Alta</option>
+                        <option value="M">Media</option>
+                        <option value="B">Baja</option>
+                    </select>
+                    @error('assignPrioridad')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
@@ -448,6 +461,18 @@
                     </select>
 
                     @error('bulkAssignUsuario')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+
+                    <label class="mt-4 block text-sm font-semibold text-slate-700">Prioridad para todas</label>
+                    <select wire:model.defer="bulkAssignPrioridad"
+                        class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="">Seleccione prioridad</option>
+                        <option value="A">Alta</option>
+                        <option value="M">Media</option>
+                        <option value="B">Baja</option>
+                    </select>
+                    @error('bulkAssignPrioridad')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
