@@ -140,6 +140,8 @@ class OrdenesIndex extends Component
             })
             ->values()
             ->toArray();
+
+        $this->dispatch('orders-updated', orders: $this->ordenes);
     }
 
     public function ejecutar(int $objectId, ArcgisOrdenesService $service): void
