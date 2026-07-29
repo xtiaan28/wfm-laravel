@@ -221,6 +221,7 @@ class OrdenesIndex extends Component
         $service->asignar($this->assignObjectId, $this->assignUsuario, $this->assignPrioridad);
 
         $this->assignModalOpen = false;
+        $this->assignPrioridad = '';
         $this->successMessage = 'Orden asignada correctamente.';
 
         $this->loadData($service);
@@ -236,6 +237,7 @@ class OrdenesIndex extends Component
             ->toArray();
 
         if (count($this->selectedObjectIds) > 0) {
+            $this->bulkAssignPrioridad = '';
             $this->bulkAssignModalOpen = true;
         }
     }
