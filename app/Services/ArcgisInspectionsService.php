@@ -57,8 +57,9 @@ class ArcgisInspectionsService
 
     public function downloadAttachment(int $objectId, int $attachmentId): Response
     {
-        return Http::withToken(session('arcgis_token'))
-            ->get($this->tableUrl()."/{$objectId}/attachments/{$attachmentId}");
+        return Http::get($this->tableUrl()."/{$objectId}/attachments/{$attachmentId}", [
+            'token' => session('arcgis_token'),
+        ]);
     }
 
     protected function attachmentInfos(int $objectId): array
