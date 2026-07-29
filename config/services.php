@@ -40,6 +40,7 @@ return [
         'access_layer_url' => env('ARCGIS_ACCESS_LAYER_URL'),
         'app_name' => env('ARCGIS_APP_NAME', 'WFM'),
         'orders_layer_url' => env('ARCGIS_ORDERS_LAYER_URL'),
+        'inspections_table_url' => env('ARCGIS_INSPECTIONS_TABLE_URL'),
     ],
 
 ];

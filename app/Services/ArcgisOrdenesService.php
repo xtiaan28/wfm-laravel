@@ -141,12 +141,13 @@ class ArcgisOrdenesService
         }
     }
 
-    public function asignar(int $objectId, string $usuario): void
+    public function asignar(int $objectId, string $usuario, string $prioridad): void
     {
         $attributes = [
             'OBJECTID' => $objectId,
             'asignado_a' => strtolower(trim($usuario)),
             'status_id' => OrderStatus::ASSIGNED->value,
+            'prioridad' => strtoupper(trim($prioridad)),
         ];
 
         $response = Http::asForm()->post($this->editUrl('updateFeatures'), [
@@ -168,7 +169,7 @@ class ArcgisOrdenesService
         }
     }
 
-    public function asignarMasivo(array $objectIds, string $usuario): void
+    public function asignarMasivo(array $objectIds, string $usuario, string $prioridad): void
     {
         $features = collect($objectIds)
             ->map(fn($objectId) => [
@@ -176,6 +177,7 @@ class ArcgisOrdenesService
                     'OBJECTID' => (int) $objectId,
                     'asignado_a' => strtolower(trim($usuario)),
                     'status_id' => OrderStatus::ASSIGNED->value,
+                    'prioridad' => strtoupper(trim($prioridad)),
                 ],
             ])
             ->values()
