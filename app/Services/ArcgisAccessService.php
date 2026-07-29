@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Services\Concerns\DetectsInvalidArcgisToken;
 use Illuminate\Support\Facades\Http;
 
 class ArcgisAccessService
 {
+    use DetectsInvalidArcgisToken;
+
     protected string $url;
 
     public array $usuariosAsignables = [];
@@ -39,7 +42,10 @@ class ArcgisAccessService
             'f' => 'json',
         ]);
 
-        return $response->json('features', []);
+        $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
+
+        return $json['features'] ?? [];
     }
 
     public function create(array $data): array
@@ -54,7 +60,10 @@ class ArcgisAccessService
             'f' => 'json',
         ]);
 
-        return $response->json();
+        $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
+
+        return $json;
     }
 
     public function update(int $objectId, array $data): array
@@ -71,7 +80,10 @@ class ArcgisAccessService
             'f' => 'json',
         ]);
 
-        return $response->json();
+        $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
+
+        return $json;
     }
 
     public function delete(int $objectId): array
@@ -82,7 +94,10 @@ class ArcgisAccessService
             'f' => 'json',
         ]);
 
-        return $response->json();
+        $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
+
+        return $json;
     }
 
     public function usuariosAsignables(): array
@@ -98,6 +113,7 @@ class ArcgisAccessService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error'])) {
             return [];

@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="flex h-full min-h-0 flex-col gap-6 overflow-hidden">
 
     @if ($successMessage)
         <div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">
@@ -87,11 +87,11 @@
     </div>
 
     {{-- Lista + Mapa --}}
-    <div class="grid gap-6 xl:grid-cols-[minmax(680px,0.9fr)_1.1fr]">
+    <div class="grid min-h-0 flex-1 grid-rows-2 gap-6 xl:grid-cols-[minmax(680px,0.9fr)_1.1fr] xl:grid-rows-1">
 
         {{-- Lista compacta --}}
-        <div class="overflow-hidden rounded-2xl bg-white shadow-sm">
-            <div class="max-h-[calc(100vh-250px)] overflow-auto">
+        <div class="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm">
+            <div class="min-h-0 flex-1 overflow-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-sm">
                     <thead class="sticky top-0 z-10 bg-slate-50">
                         <tr>
@@ -150,7 +150,7 @@
                                             <x-heroicon-o-eye class="h-4 w-4" />
                                         </button>
 
-                                        @if (arcgisCan('OPERACION', 'ORDENES', 'update_'))
+                                        @if (arcgisCan('OPERACION', 'ORDENES', 'update_') && $status !== \App\Enums\OrderStatus::CLOSED->value)
                                             <button type="button"
                                                 wire:click="abrirAsignacion(
                                                     {{ $orden['OBJECTID'] ?? 0 }},
@@ -202,23 +202,32 @@
         </div>
 
         {{-- Mapa --}}
-        <div class="overflow-hidden rounded-2xl bg-white shadow-sm">
-            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div class="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-sm">
+            <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
                 <div>
                     <h3 class="text-lg font-bold text-slate-800">
                         Mapa de órdenes
                     </h3>
                     <p class="text-sm text-slate-500">
-                        Selecciona órdenes dibujando un rectángulo o polígono.
+                        Selecciona órdenes por geometría o crea dibujos editables sobre el mapa.
                     </p>
                 </div>
 
-                <div class="rounded-xl bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                    ArcGIS
-                </div>
+                <button id="mapAssignmentModeButton" type="button"
+                    onclick="window.toggleMapAssignmentMode()"
+                    class="inline-flex shrink-0 items-center gap-3 rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-200"
+                    title="Activa la selección de órdenes para asignarlas"
+                    aria-pressed="false">
+                    <span id="mapAssignmentModeLabel">Asignación</span>
+                    <span id="mapAssignmentModeIndicator"
+                        class="relative h-5 w-9 rounded-full bg-slate-300 transition-colors">
+                        <span id="mapAssignmentModeKnob"
+                            class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform"></span>
+                    </span>
+                </button>
             </div>
 
-            <div wire:ignore id="ordersMap" class="h-[calc(100vh-300px)] min-h-[520px] w-full"></div>
+            <div wire:ignore id="ordersMap" class="min-h-0 flex-1 w-full"></div>
         </div>
     </div>
 
@@ -363,11 +372,11 @@
     {{-- Modal Asignación Individual --}}
     @if ($assignModalOpen)
         <div wire:click="$set('assignModalOpen', false)"
-            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
+            style="position: fixed; inset: 0; z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
         </div>
 
         <div
-            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+            style="position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
             <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
                 <div class="border-b border-slate-200 px-6 py-4">
                     <h3 class="text-lg font-bold text-slate-800">
@@ -448,70 +457,57 @@
         </div>
     @endif
 
-    {{-- Modal Asignación Masiva --}}
-    @if ($bulkAssignModalOpen)
-        <div wire:click="$set('bulkAssignModalOpen', false)"
-            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
+    {{-- Modal Asignación Masiva: se abre localmente, sin esperar una petición Livewire --}}
+    <div
+        x-data="{ open: @entangle('bulkAssignModalOpen'), selectedCount: 0, priority: @entangle('bulkAssignPrioridad') }"
+        @open-bulk-assignment.window="selectedCount = $event.detail.count; priority = ''; open = true"
+        @bulk-assignment-completed.window="open = false"
+        @keydown.escape.window="open = false">
+        <div x-show="open" x-transition.opacity @click="open = false"
+            style="position: fixed; inset: 0; z-index: 99999; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);">
         </div>
 
-        <div
-            style="position: fixed; top: -80px; left: 0; width: 100vw; height: calc(100vh + 80px); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 1rem;">
-            <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+        <div x-show="open" x-transition.opacity
+            class="fixed inset-0 flex items-center justify-center p-4"
+            style="z-index: 100000;">
+            <div @click.stop class="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
                 <div class="border-b border-slate-200 px-6 py-4">
-                    <h3 class="text-lg font-bold text-slate-800">
-                        Asignación gráfica
-                    </h3>
+                    <h3 class="text-lg font-bold text-slate-800">Asignación gráfica</h3>
                     <p class="text-sm text-slate-500">
-                        Se seleccionaron {{ count($selectedObjectIds) }} órdenes desde el mapa.
+                        Se seleccionaron <span x-text="selectedCount"></span> órdenes desde el mapa.
                     </p>
                 </div>
 
                 <div class="px-6 py-5">
-                    <label class="text-sm font-semibold text-slate-700">
-                        Usuario asignado
-                    </label>
-
+                    <label class="text-sm font-semibold text-slate-700">Usuario asignado</label>
                     <select wire:model.defer="bulkAssignUsuario"
                         class="mt-2 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         <option value="">Seleccione usuario</option>
-
                         @foreach ($usuariosAsignables as $usuario)
-                            <option value="{{ $usuario }}">
-                                {{ $usuario }}
-                            </option>
+                            <option value="{{ $usuario }}">{{ $usuario }}</option>
                         @endforeach
                     </select>
-
                     @error('bulkAssignUsuario')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
 
                     <label class="mt-4 block text-sm font-semibold text-slate-700">Criticidad para todas</label>
                     <div class="mt-2 grid grid-cols-3 gap-3">
-                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'A')"
-                            @class([
-                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
-                                'border-red-500 bg-red-50 text-red-700 shadow-sm' => $bulkAssignPrioridad === 'A',
-                                'border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:bg-red-50' => $bulkAssignPrioridad !== 'A',
-                            ])>
+                        <button type="button" @click="priority = 'A'"
+                            :class="priority === 'A' ? 'border-red-500 bg-red-50 text-red-700 shadow-sm' : 'border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:bg-red-50'"
+                            class="flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition">
                             <x-heroicon-o-exclamation-triangle class="h-6 w-6" />
                             Alta
                         </button>
-                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'M')"
-                            @class([
-                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
-                                'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' => $bulkAssignPrioridad === 'M',
-                                'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50' => $bulkAssignPrioridad !== 'M',
-                            ])>
+                        <button type="button" @click="priority = 'M'"
+                            :class="priority === 'M' ? 'border-amber-500 bg-amber-50 text-amber-700 shadow-sm' : 'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50'"
+                            class="flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition">
                             <x-heroicon-o-exclamation-circle class="h-6 w-6" />
                             Media
                         </button>
-                        <button type="button" wire:click="$set('bulkAssignPrioridad', 'B')"
-                            @class([
-                                'flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition',
-                                'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm' => $bulkAssignPrioridad === 'B',
-                                'border-slate-200 bg-white text-slate-500 hover:border-emerald-300 hover:bg-emerald-50' => $bulkAssignPrioridad !== 'B',
-                            ])>
+                        <button type="button" @click="priority = 'B'"
+                            :class="priority === 'B' ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm' : 'border-slate-200 bg-white text-slate-500 hover:border-emerald-300 hover:bg-emerald-50'"
+                            class="flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-3 text-sm font-bold transition">
                             <x-heroicon-o-check-circle class="h-6 w-6" />
                             Baja
                         </button>
@@ -522,11 +518,10 @@
                 </div>
 
                 <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                    <button type="button" wire:click="$set('bulkAssignModalOpen', false)"
+                    <button type="button" @click="open = false"
                         class="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
                         Cancelar
                     </button>
-
                     <button type="button" wire:click="asignarSeleccionadas" wire:loading.attr="disabled"
                         class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
                         Asignar órdenes
@@ -534,7 +529,7 @@
                 </div>
             </div>
         </div>
-    @endif
+    </div>
 
     @push('scripts')
         <script>
@@ -542,12 +537,47 @@
             let ordersView = null;
             let ordersGraphicsLayer = null;
             let selectionLayer = null;
+            let ordersSketch = null;
+            let mapAssignmentModeEnabled = false;
 
-            window.addEventListener('orders-updated', function(event) {
-                const orders = event.detail?.orders ?? [];
+            window.toggleMapAssignmentMode = function() {
+                mapAssignmentModeEnabled = !mapAssignmentModeEnabled;
 
-                if (typeof window.renderOrderGraphics === 'function') {
-                    window.renderOrderGraphics(orders);
+                if (ordersSketch) {
+                    ordersSketch.cancel();
+                }
+
+                const button = document.getElementById('mapAssignmentModeButton');
+                const indicator = document.getElementById('mapAssignmentModeIndicator');
+                const knob = document.getElementById('mapAssignmentModeKnob');
+                const label = document.getElementById('mapAssignmentModeLabel');
+
+                if (!button || !indicator || !knob || !label) {
+                    return;
+                }
+
+                if (mapAssignmentModeEnabled) {
+                    button.className = 'inline-flex shrink-0 items-center gap-3 rounded-full bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-200 transition hover:bg-blue-100';
+                    indicator.className = 'relative h-5 w-9 rounded-full bg-blue-600 transition-colors';
+                    knob.className = 'absolute left-0.5 top-0.5 h-4 w-4 translate-x-4 rounded-full bg-white shadow-sm transition-transform';
+                    label.textContent = 'Asignación activa';
+                    button.title = 'Desactiva la asignación para consultar los popup';
+                    button.setAttribute('aria-pressed', 'true');
+                } else {
+                    button.className = 'inline-flex shrink-0 items-center gap-3 rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-200';
+                    indicator.className = 'relative h-5 w-9 rounded-full bg-slate-300 transition-colors';
+                    knob.className = 'absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform';
+                    label.textContent = 'Asignación';
+                    button.title = 'Activa la selección de órdenes para asignarlas';
+                    button.setAttribute('aria-pressed', 'false');
+                }
+            };
+
+            window.addEventListener('map-query-updated', function(event) {
+                const where = event.detail?.where ?? '1=1';
+
+                if (typeof window.loadAllOrderGraphics === 'function') {
+                    window.loadAllOrderGraphics(where, true);
                 }
             });
 
@@ -599,7 +629,9 @@
                 ordersMapInitialized = true;
 
                 loadArcgis(function() {
-                    const orders = @json($ordenes);
+                    const ordersQueryUrl = @json(config('services.arcgis.orders_layer_url'));
+                    const arcgisToken = @json(session('arcgis_token'));
+                    const initialMapWhere = @json($mapWhere);
 
                     window.require([
                         'esri/Map',
@@ -638,98 +670,220 @@
 
                         const sketch = new Sketch({
                             view: ordersView,
-                            layer: selectionLayer,
-                            creationMode: 'single',
-                            availableCreateTools: ['rectangle', 'polygon']
+                            layer: ordersGraphicsLayer,
+                            creationMode: 'update',
+                            availableCreateTools: ['rectangle', 'polygon'],
+                            visibleElements: {
+                                selectionTools: {
+                                    'rectangle-selection': true,
+                                    'lasso-selection': true
+                                }
+                            }
                         });
 
+                        ordersSketch = sketch;
                         ordersView.ui.add(sketch, 'top-right');
 
-                        window.renderOrderGraphics = function(currentOrders) {
-                            ordersGraphicsLayer.removeAll();
+                        let mapLoadVersion = 0;
 
-                            currentOrders.forEach(function(order) {
-                                if (!order.geometry || order.geometry.x == null || order.geometry.y == null) {
+                        let currentMapWhere = initialMapWhere;
+
+                        window.loadAllOrderGraphics = async function(where, fitExtent = false) {
+                            const loadVersion = ++mapLoadVersion;
+                            const currentWhere = where || '1=1';
+                            currentMapWhere = currentWhere;
+                            const loadedOrders = [];
+                            let offset = 0;
+                            const batchSize = 1000;
+
+                            try {
+                                while (true) {
+                                    const params = new URLSearchParams({
+                                        where: currentWhere,
+                                        outFields: '*',
+                                        returnGeometry: 'true',
+                                        orderByFields: 'created_date DESC, OBJECTID DESC',
+                                        outSR: '4326',
+                                        resultOffset: String(offset),
+                                        resultRecordCount: String(batchSize),
+                                        token: arcgisToken,
+                                        f: 'json'
+                                    });
+
+                                    const response = await fetch(ordersQueryUrl, {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+                                        },
+                                        body: params.toString()
+                                    });
+                                    const json = await response.json();
+
+                                    if (loadVersion !== mapLoadVersion) {
+                                        return;
+                                    }
+
+                                    if (!response.ok || json.error) {
+                                        console.error('No fue posible cargar las órdenes del mapa.', json.error ?? response.statusText);
+                                        return;
+                                    }
+
+                                    const features = json.features ?? [];
+                                    loadedOrders.push(...features);
+                                    offset += features.length;
+
+                                    if (!json.exceededTransferLimit && features.length < batchSize) {
+                                        break;
+                                    }
+
+                                    if (features.length === 0) {
+                                        break;
+                                    }
+                                }
+
+                                if (loadVersion !== mapLoadVersion) {
                                     return;
                                 }
 
-                                const geographicPoint = {
-                                    type: 'point',
-                                    longitude: order.geometry.x,
-                                    latitude: order.geometry.y,
-                                    spatialReference: {
-                                        wkid: 4326
+                                const markups = ordersGraphicsLayer.graphics
+                                    .filter(function(graphic) {
+                                        return Boolean(graphic.attributes?.isMarkup);
+                                    })
+                                    .toArray();
+
+                                ordersGraphicsLayer.removeAll();
+                                ordersGraphicsLayer.addMany(markups);
+
+                                const orderGraphics = loadedOrders.map(function(feature) {
+                                    const geometry = feature.geometry;
+
+                                    if (!geometry || geometry.x == null || geometry.y == null) {
+                                        return null;
                                     }
-                                };
 
-                                const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
-
-                                ordersGraphicsLayer.add(new Graphic({
-                                    geometry: point,
-                                    attributes: order,
-                                    symbol: {
-                                        type: 'simple-marker',
-                                        color: '#2563eb',
-                                        size: 11,
-                                        outline: {
-                                            color: '#ffffff',
-                                            width: 1
+                                    const point = webMercatorUtils.geographicToWebMercator({
+                                        type: 'point',
+                                        longitude: geometry.x,
+                                        latitude: geometry.y,
+                                        spatialReference: {
+                                            wkid: 4326
                                         }
-                                    },
-                                    popupTemplate: {
-                                        title: 'Orden #{order_id}',
-                                        content: `
-                                            <b>NIS:</b> {emp_nis}<br>
-                                            <b>Asignado:</b> {asignado_a}<br>
-                                            <b>Prioridad:</b> {prioridad}<br>
-                                            <b>Estado:</b> {status_id}<br>
-                                            <b>Instrucciones:</b><br>{instrucciones}
-                                        `
-                                    }
-                                }));
-                            });
+                                    });
 
-                            if (ordersGraphicsLayer.graphics.length > 0) {
-                                ordersView.goTo(ordersGraphicsLayer.graphics).catch(() => {});
+                                    return new Graphic({
+                                        geometry: point,
+                                        attributes: feature.attributes ?? {},
+                                        symbol: {
+                                            type: 'simple-marker',
+                                            color: '#2563eb',
+                                            size: 9,
+                                            outline: {
+                                                color: '#ffffff',
+                                                width: 1
+                                            }
+                                        },
+                                        popupTemplate: {
+                                            title: 'Orden #{order_id}',
+                                            content: `
+                                                <b>NIS:</b> {emp_nis}<br>
+                                                <b>Asignado:</b> {asignado_a}<br>
+                                                <b>Prioridad:</b> {prioridad}<br>
+                                                <b>Estado:</b> {status_id}<br>
+                                                <b>Instrucciones:</b><br>{instrucciones}
+                                            `
+                                        }
+                                    });
+                                }).filter(Boolean);
+
+                                ordersGraphicsLayer.addMany(orderGraphics);
+
+                                if (fitExtent && orderGraphics.length > 0) {
+                                    ordersView.goTo(orderGraphics).catch(() => {});
+                                }
+                            } catch (error) {
+                                console.error('Error cargando las órdenes del mapa.', error);
                             }
                         };
 
-                        window.renderOrderGraphics(orders);
+                        ordersView.when(function() {
+                            window.loadAllOrderGraphics(initialMapWhere, true);
+                        });
+
+                        let processingSketchSelection = false;
+
+                        sketch.on('update', function(event) {
+                            if (event.state !== 'start' || processingSketchSelection) {
+                                return;
+                            }
+
+                            const selectedOrderGraphics = event.graphics.filter(function(graphic) {
+                                return Boolean(graphic.attributes?.OBJECTID);
+                            });
+
+                            // Los dibujos de apoyo continúan siendo editables en ambos modos.
+                            if (selectedOrderGraphics.length === 0) {
+                                return;
+                            }
+
+                            // Modo consulta: un clic sobre una orden solo muestra su popup.
+                            if (!mapAssignmentModeEnabled) {
+                                const graphic = selectedOrderGraphics[0];
+
+                                sketch.cancel();
+                                ordersView.openPopup({
+                                    features: [graphic],
+                                    location: graphic.geometry
+                                });
+                                return;
+                            }
+
+                            const selectedIds = selectedOrderGraphics
+                                .filter(function(graphic) {
+                                    return Number(graphic.attributes?.status_id) !== 8;
+                                })
+                                .map(function(graphic) {
+                                    return graphic.attributes.OBJECTID;
+                                });
+
+                            if (selectedIds.length === 0) {
+                                sketch.cancel();
+                                return;
+                            }
+
+                            // Guarda la selección en el estado local de Livewire sin hacer una petición.
+                            @this.set('selectedObjectIds', selectedIds, false);
+
+                            window.dispatchEvent(new CustomEvent('open-bulk-assignment', {
+                                detail: {
+                                    count: selectedIds.length
+                                }
+                            }));
+
+                            sketch.cancel();
+                        });
 
                         sketch.on('create', function(event) {
                             if (event.state !== 'complete') {
                                 return;
                             }
 
-                            const selectedIds = [];
-
-                            ordersGraphicsLayer.graphics.forEach(function(graphic) {
-                                if (!graphic.geometry) {
-                                    return;
-                                }
-
-                                const inside = geometryEngine.contains(
-                                    event.graphic.geometry,
-                                    graphic.geometry
-                                );
-
-                                if (inside) {
-                                    selectedIds.push(graphic.attributes.OBJECTID);
-                                }
-                            });
-
-                            if (selectedIds.length === 0) {
-                                alert('No se encontraron órdenes dentro del área seleccionada.');
-                                selectionLayer.removeAll();
-                                return;
-                            }
-
-                            @this.call('setSelectedOrders', selectedIds);
+                            // Los rectángulos y polígonos sólidos son dibujos de apoyo.
+                            // Se conservan en la capa para poder editarlos o eliminarlos.
+                            event.graphic.attributes = {
+                                isMarkup: true
+                            };
                         });
 
-                        if (ordersGraphicsLayer.graphics.length > 0) {
-                            ordersView.goTo(ordersGraphicsLayer.graphics).catch(() => {});
-                        }
+                        sketch.on('delete', function(event) {
+                            const deletedOrderGraphics = event.graphics.filter(function(graphic) {
+                                return Boolean(graphic.attributes?.OBJECTID);
+                            });
+
+                            // Una orden solo puede quitarse mediante ArcGIS; nunca desde Sketch.
+                            if (deletedOrderGraphics.length > 0) {
+                                window.loadAllOrderGraphics(currentMapWhere, false);
+                            }
+                        });
 
                         window.focusOrderOnMap = function(objectId) {
                             const graphic = ordersGraphicsLayer.graphics.find(function(g) {

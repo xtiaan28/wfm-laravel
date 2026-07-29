@@ -3,11 +3,14 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Services\Concerns\DetectsInvalidArcgisToken;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 class ArcgisOrdenesService
 {
+    use DetectsInvalidArcgisToken;
+
     protected string $queryUrl;
 
     public function __construct()
@@ -19,7 +22,8 @@ class ArcgisOrdenesService
         ?string $search = null,
         array $filters = [],
         int $page = 1,
-        int $pageSize = 250
+        int $pageSize = 250,
+        ?int $knownTotal = null
     ): array {
         $where = $this->buildWhere($search, $filters);
         $page = max(1, $page);
@@ -38,6 +42,7 @@ class ArcgisOrdenesService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error'])) {
             throw ValidationException::withMessages([
@@ -45,24 +50,32 @@ class ArcgisOrdenesService
             ]);
         }
 
-        $countResponse = Http::asForm()->post($this->queryUrl, [
-            'where' => $where,
-            'returnCountOnly' => 'true',
-            'token' => session('arcgis_token'),
-            'f' => 'json',
-        ]);
+        $total = $knownTotal;
 
-        $countJson = $countResponse->json();
-
-        if (! $countResponse->ok() || isset($countJson['error'])) {
-            throw ValidationException::withMessages([
-                'arcgis' => $countJson['error']['message'] ?? 'Error contando órdenes.',
+        if ($total === null) {
+            $countResponse = Http::asForm()->post($this->queryUrl, [
+                'where' => $where,
+                'returnCountOnly' => 'true',
+                'token' => session('arcgis_token'),
+                'f' => 'json',
             ]);
+
+            $countJson = $countResponse->json();
+            $this->guardInvalidArcgisToken($countJson);
+
+            if (! $countResponse->ok() || isset($countJson['error'])) {
+                throw ValidationException::withMessages([
+                    'arcgis' => $countJson['error']['message'] ?? 'Error contando órdenes.',
+                ]);
+            }
+
+            $total = (int) ($countJson['count'] ?? 0);
         }
 
         return [
             'features' => $json['features'] ?? [],
-            'total' => (int) ($countJson['count'] ?? 0),
+            'total' => $total,
+            'where' => $where,
         ];
     }
 
@@ -131,6 +144,7 @@ class ArcgisOrdenesService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error']) || empty($json['updateResults'][0]['success'])) {
             throw ValidationException::withMessages([
@@ -159,6 +173,7 @@ class ArcgisOrdenesService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error']) || empty($json['updateResults'][0]['success'])) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -191,6 +206,7 @@ class ArcgisOrdenesService
         ]);
 
         $json = $response->json();
+        $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error'])) {
             throw \Illuminate\Validation\ValidationException::withMessages([
