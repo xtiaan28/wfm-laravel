@@ -144,6 +144,12 @@
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2 text-right" onclick="event.stopPropagation()">
                                     <div class="inline-flex items-center gap-1">
+                                        <button type="button" wire:click="openDetails({{ $orden['OBJECTID'] ?? 0 }})"
+                                            title="Ver ficha e inspecciones"
+                                            class="rounded-lg p-2 text-emerald-600 hover:bg-emerald-100">
+                                            <x-heroicon-o-eye class="h-4 w-4" />
+                                        </button>
+
                                         @if (arcgisCan('OPERACION', 'ORDENES', 'update_'))
                                             <button type="button"
                                                 wire:click="abrirAsignacion(
@@ -214,6 +220,144 @@
             <div wire:ignore id="ordersMap" class="h-[calc(100vh-300px)] min-h-[520px] w-full"></div>
         </div>
     </div>
+
+    {{-- Ficha de orden e inspecciones Field Maps --}}
+    @if ($detailModalOpen)
+        <div wire:click="closeDetails"
+            class="fixed inset-0 z-[99999] bg-slate-950/70 backdrop-blur-sm"></div>
+
+        <div class="fixed inset-0 z-[100000] flex justify-end">
+            <section class="flex h-full w-full max-w-3xl flex-col bg-slate-50 shadow-2xl">
+                <header class="flex items-start justify-between border-b border-slate-200 bg-white px-6 py-5">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Ficha de orden</p>
+                        <h3 class="text-2xl font-bold text-slate-900">
+                            #{{ $selectedOrder['order_id'] ?? '-' }}
+                        </h3>
+                        <p class="mt-1 text-sm text-slate-500">
+                            NIS {{ $selectedOrder['emp_nis'] ?? '-' }}
+                        </p>
+                    </div>
+                    <button type="button" wire:click="closeDetails"
+                        class="rounded-xl p-2 text-slate-500 hover:bg-slate-100">
+                        <x-heroicon-o-x-mark class="h-6 w-6" />
+                    </button>
+                </header>
+
+                <div class="flex-1 space-y-5 overflow-y-auto p-6">
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="rounded-xl bg-white p-4 shadow-sm">
+                            <p class="text-xs uppercase text-slate-400">Estado</p>
+                            <p class="mt-1 font-semibold text-slate-800">
+                                {{ \App\Enums\OrderStatus::tryFrom((int) ($selectedOrder['status_id'] ?? -1))?->label() ?? '-' }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl bg-white p-4 shadow-sm">
+                            <p class="text-xs uppercase text-slate-400">Prioridad</p>
+                            <p class="mt-1 font-semibold text-slate-800">{{ $selectedOrder['prioridad'] ?? 'Sin prioridad' }}</p>
+                        </div>
+                        <div class="rounded-xl bg-white p-4 shadow-sm">
+                            <p class="text-xs uppercase text-slate-400">Asignado</p>
+                            <p class="mt-1 truncate font-semibold text-slate-800">{{ $selectedOrder['asignado_a'] ?? 'Sin asignar' }}</p>
+                        </div>
+                        <div class="rounded-xl bg-white p-4 shadow-sm">
+                            <p class="text-xs uppercase text-slate-400">Producto</p>
+                            <p class="mt-1 font-semibold text-slate-800">{{ $selectedOrder['producto'] ?? '-' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-white p-4 shadow-sm">
+                        <p class="text-xs font-semibold uppercase text-slate-400">Instrucciones</p>
+                        <p class="mt-2 whitespace-pre-line text-sm text-slate-700">
+                            {{ $selectedOrder['instrucciones'] ?? 'Sin instrucciones.' }}
+                        </p>
+                        @if (!empty($selectedOrder['observacion']))
+                            <p class="mt-4 text-xs font-semibold uppercase text-slate-400">Observación de la orden</p>
+                            <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{ $selectedOrder['observacion'] }}</p>
+                        @endif
+                    </div>
+
+                    <div>
+                        <div class="mb-3 flex items-center justify-between">
+                            <div>
+                                <h4 class="text-lg font-bold text-slate-900">Inspecciones de terreno</h4>
+                                <p class="text-sm text-slate-500">Información sincronizada desde Field Maps.</p>
+                            </div>
+                            <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                                {{ count($inspections) }} registros
+                            </span>
+                        </div>
+
+                        <div class="space-y-4">
+                            @forelse ($inspections as $inspection)
+                                <article class="rounded-2xl bg-white p-5 shadow-sm">
+                                    <div class="flex flex-wrap items-start justify-between gap-3">
+                                        <div>
+                                            <p class="text-sm font-bold text-slate-800">
+                                                Inspección #{{ $inspection['OBJECTID'] ?? '-' }}
+                                            </p>
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                {{ $inspection['created_user'] ?? 'Usuario no registrado' }}
+                                                @if (!empty($inspection['created_date']))
+                                                    · {{ \Carbon\Carbon::createFromTimestamp($inspection['created_date'] / 1000, 'UTC')->setTimezone('America/Santiago')->format('d/m/Y H:i') }}
+                                                @endif
+                                            </p>
+                                        </div>
+                                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                                            {{ $inspection['medidor_manipulado'] ?? 'Sin evaluación' }}
+                                        </span>
+                                    </div>
+
+                                    <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <dt class="text-xs uppercase text-slate-400">Lectura del medidor</dt>
+                                            <dd class="mt-1 font-semibold text-slate-800">{{ $inspection['lectura_medidor'] ?? '-' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-xs uppercase text-slate-400">Sello del medidor</dt>
+                                            <dd class="mt-1 font-semibold text-slate-800">{{ $inspection['sello_medidor'] ?? '-' }}</dd>
+                                        </div>
+                                    </dl>
+
+                                    @if (!empty($inspection['observacion_perdidas']))
+                                        <div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+                                            {{ $inspection['observacion_perdidas'] }}
+                                        </div>
+                                    @endif
+
+                                    @if (!empty($inspection['attachments']))
+                                        <div class="mt-4">
+                                            <p class="mb-2 text-xs font-semibold uppercase text-slate-400">Adjuntos</p>
+                                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                                @foreach ($inspection['attachments'] as $attachment)
+                                                    <a href="{{ $attachment['url'] }}" target="_blank"
+                                                        class="overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-blue-300">
+                                                        @if (str_starts_with($attachment['contentType'] ?? '', 'image/'))
+                                                            <img src="{{ $attachment['url'] }}"
+                                                                alt="{{ $attachment['name'] ?? 'Fotografía de inspección' }}"
+                                                                class="h-28 w-full object-cover">
+                                                        @else
+                                                            <div class="flex h-28 items-center justify-center p-3 text-center text-xs font-semibold text-slate-600">
+                                                                {{ $attachment['name'] ?? 'Ver adjunto' }}
+                                                            </div>
+                                                        @endif
+                                                    </a>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+                                </article>
+                            @empty
+                                <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                                    Esta orden todavía no tiene inspecciones registradas en Field Maps.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    @endif
 
     {{-- Modal Asignación Individual --}}
     @if ($assignModalOpen)
