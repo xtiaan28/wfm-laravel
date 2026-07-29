@@ -330,6 +330,14 @@
             let ordersGraphicsLayer = null;
             let selectionLayer = null;
 
+            window.addEventListener('orders-updated', function(event) {
+                const orders = event.detail?.orders ?? [];
+
+                if (typeof window.renderOrderGraphics === 'function') {
+                    window.renderOrderGraphics(orders);
+                }
+            });
+
             function loadArcgis(callback) {
                 if (window.__arcgisLoaded && typeof window.require !== 'undefined') {
                     callback();
@@ -424,48 +432,56 @@
 
                         ordersView.ui.add(sketch, 'top-right');
 
-                        orders.forEach(function(order) {
-                            if (!order.geometry || !order.geometry.x || !order.geometry.y) {
-                                return;
-                            }
+                        window.renderOrderGraphics = function(currentOrders) {
+                            ordersGraphicsLayer.removeAll();
 
-                            const geographicPoint = {
-                                type: 'point',
-                                longitude: order.geometry.x,
-                                latitude: order.geometry.y,
-                                spatialReference: {
-                                    wkid: 4326
+                            currentOrders.forEach(function(order) {
+                                if (!order.geometry || order.geometry.x == null || order.geometry.y == null) {
+                                    return;
                                 }
-                            };
 
-                            const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
-
-                            const graphic = new Graphic({
-                                geometry: point,
-                                attributes: order,
-                                symbol: {
-                                    type: 'simple-marker',
-                                    color: '#2563eb',
-                                    size: 11,
-                                    outline: {
-                                        color: '#ffffff',
-                                        width: 1
+                                const geographicPoint = {
+                                    type: 'point',
+                                    longitude: order.geometry.x,
+                                    latitude: order.geometry.y,
+                                    spatialReference: {
+                                        wkid: 4326
                                     }
-                                },
-                                popupTemplate: {
-                                    title: 'Orden #{order_id}',
-                                    content: `
-                                        <b>NIS:</b> {emp_nis}<br>
-                                        <b>Asignado:</b> {asignado_a}<br>
-                                        <b>Prioridad:</b> {prioridad}<br>
-                                        <b>Estado:</b> {status_id}<br>
-                                        <b>Instrucciones:</b><br>{instrucciones}
-                                    `
-                                }
+                                };
+
+                                const point = webMercatorUtils.geographicToWebMercator(geographicPoint);
+
+                                ordersGraphicsLayer.add(new Graphic({
+                                    geometry: point,
+                                    attributes: order,
+                                    symbol: {
+                                        type: 'simple-marker',
+                                        color: '#2563eb',
+                                        size: 11,
+                                        outline: {
+                                            color: '#ffffff',
+                                            width: 1
+                                        }
+                                    },
+                                    popupTemplate: {
+                                        title: 'Orden #{order_id}',
+                                        content: `
+                                            <b>NIS:</b> {emp_nis}<br>
+                                            <b>Asignado:</b> {asignado_a}<br>
+                                            <b>Prioridad:</b> {prioridad}<br>
+                                            <b>Estado:</b> {status_id}<br>
+                                            <b>Instrucciones:</b><br>{instrucciones}
+                                        `
+                                    }
+                                }));
                             });
 
-                            ordersGraphicsLayer.add(graphic);
-                        });
+                            if (ordersGraphicsLayer.graphics.length > 0) {
+                                ordersView.goTo(ordersGraphicsLayer.graphics).catch(() => {});
+                            }
+                        };
+
+                        window.renderOrderGraphics(orders);
 
                         sketch.on('create', function(event) {
                             if (event.state !== 'complete') {
