@@ -8,6 +8,7 @@ use App\Services\ArcgisInspectionsService;
 use App\Services\ArcgisAccessService;
 use Livewire\Component;
 
+
 class OrdenesIndex extends Component
 {
     public string $search = '';
@@ -248,6 +249,7 @@ class OrdenesIndex extends Component
 
     public function setSelectedOrders(array $objectIds): void
     {
+        \Illuminate\Support\Facades\Log::info('1. Botón presionado. Recibiendo IDs:', ['ids' => $objectIds]);
         $assignableObjectIds = collect($this->ordenes)
             ->reject(fn(array $order) => (int) ($order['status_id'] ?? -1) === OrderStatus::CLOSED->value)
             ->pluck('OBJECTID')
@@ -273,35 +275,32 @@ class OrdenesIndex extends Component
 
     public function asignarSeleccionadas(ArcgisOrdenesService $service): void
     {
+        \Illuminate\Support\Facades\Log::info('2. Modal enviado. Datos:', [
+            'ids_a_asignar' => $this->selectedObjectIds,
+            'usuario' => $this->bulkAssignUsuario,
+            'prioridad' => $this->bulkAssignPrioridad
+        ]);
         abort_unless(arcgisCan('OPERACION', 'ORDENES', 'update_'), 403);
-
-        $assignableObjectIds = collect($this->ordenes)
-            ->reject(fn(array $order) => (int) ($order['status_id'] ?? -1) === OrderStatus::CLOSED->value)
-            ->pluck('OBJECTID')
-            ->map(fn($id) => (int) $id);
-
-        $this->selectedObjectIds = collect($this->selectedObjectIds)
-            ->map(fn($id) => (int) $id)
-            ->intersect($assignableObjectIds)
-            ->values()
-            ->toArray();
 
         $this->validate([
             'bulkAssignUsuario' => ['required', 'string', 'max:50'],
             'bulkAssignPrioridad' => ['required', 'in:A,M,B'],
         ]);
 
+        // 3. Verificamos que hayan quedado IDs seleccionados desde el mapa
         if (count($this->selectedObjectIds) === 0) {
             $this->addError('arcgis', 'No hay órdenes seleccionadas.');
             return;
         }
 
+        // 4. Ejecutamos la asignación (este servicio ya lo arreglamos antes)
         $service->asignarMasivo($this->selectedObjectIds, $this->bulkAssignUsuario, $this->bulkAssignPrioridad);
 
         $this->bulkAssignModalOpen = false;
         $this->bulkAssignUsuario = '';
         $this->bulkAssignPrioridad = '';
         $this->successMessage = count($this->selectedObjectIds) . ' órdenes asignadas correctamente.';
+
         $this->selectedObjectIds = [];
         $this->dispatch('bulk-assignment-completed');
 
@@ -311,6 +310,6 @@ class OrdenesIndex extends Component
     public function render()
     {
         return view('livewire.operacion.ordenes-index')
-            ->layout('layouts.app');
+        ->layout('layouts.app');
     }
 }

@@ -201,11 +201,16 @@ class ArcgisOrdenesService
         $response = Http::asForm()->post($this->editUrl('updateFeatures'), [
             'features' => json_encode($features),
             'token' => session('arcgis_token'),
-            'rollbackOnFailure' => 'true',
+            // 'rollbackOnFailure' => 'true', <--- ELIMINAR ESTA LÍNEA
             'f' => 'json',
         ]);
 
         $json = $response->json();
+        \Illuminate\Support\Facades\Log::info('ArcGIS asignarMasivo Response:', [
+            'payload_enviado' => $features,
+            'respuesta_arcgis' => $json,
+            'status_code' => $response->status()
+        ]);
         $this->guardInvalidArcgisToken($json);
 
         if (! $response->ok() || isset($json['error'])) {

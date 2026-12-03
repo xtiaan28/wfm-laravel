@@ -665,19 +665,28 @@
                             container: 'ordersMap',
                             map: map,
                             center: [-71.55, -33.05],
-                            zoom: 11
+                            zoom: 11,
+
                         });
 
                         const sketch = new Sketch({
                             view: ordersView,
                             layer: ordersGraphicsLayer,
                             creationMode: 'update',
-                            availableCreateTools: ['rectangle', 'polygon'],
+                            //availableCreateTools: ['rectangle', 'polygon'],
                             visibleElements: {
+                                createTools: {
+                                    point: false,
+                                    polyline: false,
+                                    polygon: false,
+                                    rectangle: false,
+                                    circle: false
+                                },
                                 selectionTools: {
                                     'rectangle-selection': true,
                                     'lasso-selection': true
-                                }
+                                },
+                                settingsMenu: false
                             }
                         });
 
@@ -807,6 +816,7 @@
 
                         ordersView.when(function() {
                             window.loadAllOrderGraphics(initialMapWhere, true);
+                            ordersView.ui._removeComponents(["attribution"]);
                         });
 
                         let processingSketchSelection = false;
